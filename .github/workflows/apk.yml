@@ -13,8 +13,11 @@ jobs:
         with:
           gradle-version: '8.7'
       - run: unzip fc27-android-project.zip
+      - run: cp index.html fc27-android/app/src/main/assets/index.html
+      - run: sed -i "s/applicationId 'app.fc27'/applicationId 'app.mycareer'/" fc27-android/app/build.gradle
+      - run: sed -i 's/android:label="[^"]*"/android:label="مسيرتي الكروية" android:icon="@android:drawable\/star_big_on"/; s/android:exported="true"/android:exported="true" android:screenOrientation="sensorLandscape"/' fc27-android/app/src/main/AndroidManifest.xml
       - run: gradle -p fc27-android assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: fc27-apk
+          name: game-apk
           path: fc27-android/app/build/outputs/apk/debug/app-debug.apk
