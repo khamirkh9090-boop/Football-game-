@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>مسيرتي الكروية</title>
+<meta name="claude:search" content="لعبة كرة قدم ثنائية الأبعاد باللمس: تصنع لاعبك وتختار مركزه، تلعب مباريات خمسة ضد خمسة، وتوقع عقوداً مع أندية خيالية.">
+<style>
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none}
+body{margin:0;background:#0b1a15;color:#eef6f1;font:16px/1.6 system-ui,sans-serif;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+#menu{max-width:640px;margin:auto;padding:16px}
+h1{margin:0 0 8px}
+button,input,select{font:inherit;padding:10px;border-radius:10px;border:1px solid #356554;background:#173429;color:#eef6f1;width:100%;margin:4px 0}
+.go{background:#e8b23a;color:#1b1400;font-weight:800}
+.st{display:flex;gap:8px;align-items:center}.st span{flex:1}.st button{width:60px}
+#game{position:fixed;inset:0;background:#06100c;touch-action:none;direction:ltr}
+canvas{width:100%;height:100%;display:block}
+#pad{position:absolute;left:24px;bottom:24px;width:140px;height:140px;border-radius:50%;background:#fff2;border:2px solid #fff6}
+#knob{position:absolute;left:45px;top:45px;width:46px;height:46px;border-radius:50%;background:#fffa}
+#btns{position:absolute;right:16px;bottom:20px;display:flex;gap:10px;align-items:flex-end}
+#btns button{width:76px;height:76px;border-radius:50%;background:#0008;font-weight:700;font-size:14px}
+[hidden]{display:none!important}
+</style></head><body>
+<div id="menu"></div>
+<div id="game" hidden><canvas id="c"></canvas><div id="pad"><div id="knob"></div></div>
+<div id="btns"><button data-a="pass">تمرير / اطلب</button><button data-a="tackle" id="tk">افتكاك</button><button data-a="shoot">تسديد</button></div></div>
+<script>
+const $=i=>document.getElementById(i),R=Math.random,D=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+const CLUBS=[['نجوم الحي',52],['صقور الميناء',58],['اتحاد الوادي',64],['أسود المدينة',70],['ملوك الشمال',76],['العاصمة الملكي',84]];
+const POS=['حارس مرمى','مدافع','وسط','مهاجم'],ST={spd:'السرعة',sho:'التسديد',pas:'التمرير',def:'الدفاع / الحراسة'};
+let S=null;try{S=JSON.parse(localStorage.getItem('career'))}catch(e){}
+const save=()=>{try{localStorage.setItem('career',JSON.stringify(S))}catch(e){}};
+const ovr=()=>Math.round((S.spd+S.sho+S.pas+S.def)/4);
+const esc=s=>s.replace(/[<>&]/g,'');
+function create(){$('menu').innerHTML=`<h1>اصنع لاعبك</h1><input id="nm" placeholder="اسم لاعبك" maxlength="14"><select id="ps">${POS.map((p,i)=>`<option value="${i}" ${i==3?'selected':''}>${p}</option>`).join('')}</select><button class="go" id="mk">ابدأ المسيرة</button>`;
+ $('mk').onclick=()=>{const p=+$('ps').value;S={name:esc($('nm').value.trim())||'لاعبي',pos:p,spd:60,sho:p==3?68:52,pas:p==2?68:55,def:p<2?68:45,club:0,money:0,left:5,wage:100,points:2,games:0,goals:0,saves:0,offers:[],last:''};save();home()}}
+function home(){if(!S)return create();const c=CLUBS[S.club];
+ $('menu').innerHTML=`<h1>${S.name} <small>(${ovr()})</small></h1><div>${POS[S.pos]} في ${c[0]}</div><div>المال: ${S.money}$ | الراتب للمباراة: ${S.wage}$ | متبقٍ في العقد: ${S.left}</div><div>مباريات: ${S.games} | أهداف: ${S.goals} | تصديات: ${S.saves}</div><p>${S.last}</p>
+ ${S.left>0?'<button class="go" id="play">العب المباراة</button>':'<p>انتهى عقدك. وقّع عقداً لتواصل اللعب.</p><button data-o="'+S.club+'">جدّد مع '+c[0]+'</button>'}
+ ${S.offers.map(i=>`<button data-o="${i}">عرض من ${CLUBS[i][0]}: ${wage(i)}$ للمباراة، 6 مباريات</button>`).join('')}
+ <h3>التدريب: ${S.points} نقاط</h3>${Object.keys(ST).map(k=>`<div class="st"><span>${ST[k]}: ${S[k]}</span><button data-u="${k}">+2</button></div>`).join('')}
+ <button data-u="buy">اشترِ نقطة تدريب (300$)</button><button id="rs">لاعب جديد</button>`;
+ if($('play'))$('play').onclick=start;
+ let armed=0;$('rs').onclick=()=>{if(armed){S=null;save();create()}else{armed=1;$('rs').textContent='اضغط مجدداً لحذف المسيرة'}};
+ $('menu').querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{const i=+b.dataset.o;S.club=i;S.wage=wage(i);S.left=6;S.offers=[];S.last='وقّعت مع '+CLUBS[i][0];save();home()});
+ $('menu').querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{const k=b.dataset.u;if(k=='buy'){if(S.money>=300){S.money-=300;S.points++}}else if(S.points>0&&S[k]<95){S.points--;S[k]=Math.min(95,S[k]+2)}save();home()})}
+const wage=i=>100+i*150;
+const W=1000,H=600,cv=$('c'),g=cv.getContext('2d');
+const FORM=[[50,300],[220,300],[420,170],[470,420],[380,300]];
+let M,joy={x:0,y:0},keys={},last;
+function start(){const my=CLUBS[S.club][1];let o;do{o=cl(S.club+Math.floor(R()*3)-1,0,5)}while(o==S.club&&R()<.7);
+ const P=[];for(let t=0;t<2;t++)for(let i=0;i<5;i++){const me=t==0&&i==S.pos,b=(t?CLUBS[o][1]:my)+R()*8-4;
+  P.push({t,i,me,spd:me?S.spd:b,sho:me?S.sho:b,pas:me?S.pas:b,def:me?S.def:b,x:0,y:0,dx:t?-1:1,dy:0,cd:0,dash:0})}
+ M={P,me:P[S.pos],opp:o,score:[0,0],time:120,msg:'ابدأ!',mt:1.5,goals:0,saves:0,assist:0,passer:null,b:{x:0,y:0,vx:0,vy:0,o:null,cd:0,shot:-1}};
+ $('menu').hidden=true;$('game').hidden=false;$('tk').textContent=S.pos?'افتكاك':'ارتماء';kick(0);last=performance.now();requestAnimationFrame(loop)}
+function kick(t){for(const p of M.P){const f=FORM[p.i];p.x=p.t?W-f[0]:f[0];p.y=f[1]}const k=M.P[t*5+3];k.x=W/2+(t?15:-15);k.y=H/2;Object.assign(M.b,{x:k.x,y:k.y,vx:0,vy:0,o:k,cd:0,shot:-1});M.passer=null}
+function send(p,tx,ty,v,err){const b=M.b,a=Math.atan2(ty-p.y,tx-p.x)+(R()-.5)*err;b.o=null;b.vx=Math.cos(a)*v;b.vy=Math.sin(a)*v;b.x=p.x+Math.cos(a)*20;b.y=p.y+Math.sin(a)*20;p.cd=.4;b.cd=.08}
+function shoot(p,aim){const gx=p.t?0:W;M.b.shot=p.t;M.passer2=M.passer;M.shooter=p;send(p,gx,H/2+(aim??(R()-.5)*2)*70,520+p.sho*3,(100-p.sho)/260)}
+function pass(p,dir){const d=p.t?-1:1;let best,s=-1e9;for(const m of M.P)if(m.t==p.t&&m!=p){const dx=m.x-p.x,dy=m.y-p.y,l=Math.hypot(dx,dy)||1;
+  let v=dir?(dx*dir.x+dy*dir.y)/l*500-l*.3:dx*d-l*.3;if(m.i==0)v-=400;for(const q of M.P)if(q.t!=p.t&&D(q,m)<60)v-=120;if(v>s){s=v;best=m}}
+ M.passer=p;M.b.shot=-1;send(p,best.x,best.y,cl(D(p,best)*1.6+180,280,650),(100-p.pas)/400)}
+function act(a){if(!M)return;const p=M.me,b=M.b,j=Math.hypot(joy.x,joy.y)>.2?joy:null;
+ if(b.o==p){if(a=='pass')pass(p,j);if(a=='shoot')shoot(p,j?cl(joy.y*1.3,-1,1):undefined)}
+ else if(a=='pass'&&b.o&&b.o.t==0){const o=b.o;M.passer=o;send(o,p.x+p.dx*30,p.y+p.dy*30,cl(D(o,p)*1.6+180,280,650),(100-o.pas)/400)}
+ else if(a=='tackle'&&p.cd<=0){p.dash=.25;p.cd=.7}}
+function move(p,x,y,dt,m=1){const dx=x-p.x,dy=y-p.y,l=Math.hypot(dx,dy);if(l<3)return;const s=Math.min(l,(80+p.spd*1.3)*m*dt);p.dx=dx/l;p.dy=dy/l;p.x+=p.dx*s;p.y+=p.dy*s}
+function step(dt){const b=M.b,P=M.P;M.mt-=dt;M.time-=dt;
+ const chase=[0,1].map(t=>P.filter(p=>p.t==t&&p.i&&!p.me).sort((a,c)=>D(a,b)-D(c,b))[0]);
+ for(const p of P){p.cd-=dt;p.dash-=dt;const d=p.t?-1:1,own=p.t?W:0;
+  if(p.me){let x=joy.x+(keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0),y=joy.y+(keys.ArrowDown?1:0)-(keys.ArrowUp?1:0);
+   const l=Math.hypot(x,y);if(l>.15){p.dx=x/l;p.dy=y/l}const sp=(90+p.spd*1.4)*(p.dash>0?2.6:Math.min(1,l))*(b.o==p?.9:1);p.x+=p.dx*sp*dt;p.y+=p.dy*sp*dt}
+  else if(b.o==p){const gx=p.t?0:W,near=Math.abs(gx-p.x)<270,press=P.some(q=>q.t!=p.t&&D(p,q)<55);
+   if(p.cd<=0&&p.i&&near&&R()<dt*3)shoot(p);else if(p.cd<=0&&(press||!p.i)&&R()<dt*(p.i?2.5:4))pass(p);else if(p.i)move(p,gx-d*120,H/2+(p.i-2)*90,dt,.8);p.cd=Math.max(p.cd,0)}
+  else if(!p.i){const box=Math.abs(b.x-own)<150&&Math.abs(b.y-H/2)<160&&!b.o;move(p,box?b.x:own+d*35,box?b.y:cl(b.y,H/2-85,H/2+85),dt,.85)}
+  else if(p==chase[p.t]&&(!b.o||b.o.t!=p.t))move(p,b.x,b.y,dt,p.t?.85:.95);
+  else{const f=FORM[p.i],fx=p.t?W-f[0]:f[0];move(p,fx+(b.x-W/2)*.55+(b.o&&b.o.t==p.t?d*90:0),f[1]+(b.y-H/2)*.3,dt,.8)}
+  p.x=cl(p.x,14,W-14);p.y=cl(p.y,14,H-14)}
+ if(b.o){const o=b.o;b.x=o.x+o.dx*16;b.y=o.y+o.dy*16;
+  for(const q of P)if(q.t!=o.t&&q.cd<=0||q.t!=o.t&&q.dash>0){if(D(q,o)<28&&R()<(q.dash>0?.12:dt*.9)*q.def/70*(o.i?1:0)){b.o=q;o.cd=.8;M.passer=null;break}}}
+ else{b.cd-=dt;b.x+=b.vx*dt;b.y+=b.vy*dt;const k=Math.pow(.45,dt);b.vx*=k;b.vy*=k;
+  if(b.cd<=0)for(const p of P){const sp=Math.hypot(b.vx,b.vy),gk=!p.i,reach=gk?20+p.def/9+(p.dash>0?24:0):18;
+   if(p.cd<=0&&D(p,b)<reach){const shot=b.shot>=0&&b.shot!=p.t&&sp>200;
+    if(shot&&R()>(gk?p.def/(p.me?80:125):.25)){p.cd=.35;continue}
+    if(shot&&gk&&p.me){M.saves++;M.msg='تصدٍّ رائع!';M.mt=1.2}
+    if(M.passer&&M.passer.t!=p.t)M.passer=null;b.o=p;b.shot=-1;p.cd=p.me?0:.25;break}}
+  if(b.y<8||b.y>H-8){b.vy*=-1;b.y=cl(b.y,8,H-8)}
+  if(b.x<8||b.x>W-8){if(Math.abs(b.y-H/2)<80){const t=b.x<8?1:0;M.score[t]++;M.msg=t?'هدف للخصم':'هدف!';M.mt=1.8;
+     if(!t&&M.shooter==M.me)M.goals++;else if(!t&&M.passer2==M.me)M.assist++;M.shooter=M.passer2=null;kick(1-t)}
+    else{b.vx*=-.6;b.x=cl(b.x,8,W-8)}}}}
+function draw(){const w=cv.width=cv.clientWidth,h=cv.height=cv.clientHeight,s=Math.min(w/W,(h-30)/H);
+ g.translate((w-W*s)/2,30+(h-30-H*s)/2);g.scale(s,s);
+ for(let i=0;i<10;i++){g.fillStyle=i%2?'#1f7a45':'#238a4e';g.fillRect(i*100,0,100,H)}
+ g.strokeStyle='#fffb';g.lineWidth=3;g.strokeRect(2,2,W-4,H-4);g.beginPath();g.moveTo(500,0);g.lineTo(500,H);g.moveTo(580,300);g.arc(500,300,80,0,7);g.stroke();
+ for(const x of[0,W-130]){g.strokeRect(x,150,130,300)}g.fillStyle='#fff';g.fillRect(0,220,8,160);g.fillRect(W-8,220,8,160);
+ for(const p of M.P){g.fillStyle='#0004';g.beginPath();g.ellipse(p.x,p.y+13,15,7,0,0,7);g.fill();
+  g.fillStyle=!p.i?(p.t?'#a54de0':'#e8b23a'):p.t?'#d8453c':'#2b6fe0';g.beginPath();g.ellipse(p.x,p.y,15,11,Math.atan2(p.dy,p.dx)+1.57,0,7);g.fill();
+  g.fillStyle='#e0ac7e';g.beginPath();g.arc(p.x,p.y,7,0,7);g.fill();
+  if(p.me){g.strokeStyle='#fff';g.beginPath();g.arc(p.x,p.y,21,0,7);g.stroke();g.fillStyle='#fff';g.font='bold 16px system-ui';g.textAlign='center';g.fillText(S.name,p.x,p.y-27)}}
+ g.fillStyle='#fff';g.beginPath();g.arc(M.b.x,M.b.y,8,0,7);g.fill();g.strokeStyle='#000';g.lineWidth=1.5;g.stroke();
+ g.setTransform(1,0,0,1,0,0);g.fillStyle='#fff';g.textAlign='center';g.font='bold 18px system-ui';
+ g.fillText(`${CLUBS[S.club][0]} ${M.score[0]}`,w/2-130,22);g.fillText(`${M.score[1]} ${CLUBS[M.opp][0]}`,w/2+130,22);g.fillText(Math.ceil(Math.max(0,M.time))+'s',w/2,22);
+ if(M.mt>0){g.font='bold 42px system-ui';g.fillText(M.msg,w/2,h/3)}}
+function loop(t){if(!M)return;const dt=Math.min(.033,(t-last)/1000);last=t;step(dt);draw();M.time>0?requestAnimationFrame(loop):end()}
+function end(){const[a,c]=M.score,res=a>c?'فوز':a<c?'خسارة':'تعادل';
+ const rate=cl(6+(a>c?1:a<c?-.5:0)+M.goals+M.assist*.6+M.saves*.4-(S.pos<2?c*.25:0),3,10);
+ const pay=S.wage+(a>c?100:0)+M.goals*50+M.saves*20;
+ S.money+=pay;S.games++;S.goals+=M.goals;S.saves+=M.saves;S.left--;S.points+=rate>=7?2:1;
+ S.offers=rate>=7?CLUBS.map((x,i)=>i).filter(i=>i>S.club&&CLUBS[i][1]<=ovr()+10).slice(0,2):[];
+ S.last=`${res} ${a} - ${c}. تقييمك ${rate.toFixed(1)} من 10. ربحت ${pay}$.`;M=null;save();$('game').hidden=true;$('menu').hidden=false;home()}
+const pad=$('pad');let pid=null;
+function jm(e){if(e.pointerId!==pid)return;const r=pad.getBoundingClientRect();let x=(e.clientX-r.left-70)/55,y=(e.clientY-r.top-70)/55;const l=Math.max(1,Math.hypot(x,y));joy={x:x/l,y:y/l};$('knob').style.transform=`translate(${joy.x*45}px,${joy.y*45}px)`}
+pad.onpointerdown=e=>{pid=e.pointerId;pad.setPointerCapture(pid);jm(e)};pad.onpointermove=jm;
+pad.onpointerup=pad.onpointercancel=()=>{pid=null;joy={x:0,y:0};$('knob').style.transform=''};
+document.querySelectorAll('[data-a]').forEach(b=>b.onpointerdown=()=>act(b.dataset.a));
+onkeydown=e=>{keys[e.key]=1;const a={a:'pass',s:'shoot',d:'tackle'}[e.key];if(a)act(a)};onkeyup=e=>keys[e.key]=0;
+home();
+</script></body></html>
